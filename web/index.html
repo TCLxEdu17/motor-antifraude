@@ -4,35 +4,46 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Motor Antifraude · case técnico</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23111827'/><path d='M9 17l5 5 9-11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+  <link rel="icon" type="image/png" href="itau-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#111827"/><path d="M9 17l5 5 9-11" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div>
-        <h1>Motor de Detecção de Transações Suspeitas</h1>
-        <p class="sub">Case técnico · o motor de regras roda no seu navegador, com a mesma DSL do serviço Java</p>
+    <div class="wrap bar">
+      <img class="logo" src="itau-logo.png" alt="Itaú" width="34" height="32">
+      <div class="status">
+        <span class="pill" id="ruleVersion">regras v1</span>
+        <span class="pill ok" id="redisStatus">contexto ok</span>
       </div>
-    </div>
-    <div class="status">
-      <span class="pill" id="ruleVersion">regras v1</span>
-      <span class="pill ok" id="redisStatus">contexto ok</span>
     </div>
   </header>
 
-  <section class="controls">
-    <button id="toggleRun" class="primary">Iniciar fluxo</button>
-    <label class="slider">Eventos/s <input id="tps" type="range" min="1" max="300" value="40"><b id="tpsValue">40</b></label>
-    <label class="switch"><input type="checkbox" id="redisDown"> Redis fora</label>
-    <label class="switch"><input type="checkbox" id="pushDown"> Provedor de push fora</label>
-    <span class="spacer"></span>
-    <button id="reset" class="ghost">Zerar</button>
+  <section class="hero">
+    <div class="wrap">
+      <h1>Motor de Detecção de Transações Suspeitas</h1>
+      <p class="sub">Case técnico. O motor de regras roda no seu navegador, com a mesma DSL do serviço Java.</p>
+    </div>
   </section>
 
-  <section class="scenarios">
-    <span class="label">Cenários</span>
+  <section class="controls">
+    <div class="wrap bar">
+      <div class="group">
+        <button id="toggleRun" class="primary">Iniciar fluxo</button>
+        <label class="slider"><span class="cap">Eventos/s</span> <input id="tps" type="range" min="1" max="300" value="40"><b id="tpsValue">40</b></label>
+      </div>
+      <div class="group">
+        <label class="switch"><input type="checkbox" id="redisDown"><i></i>Redis fora</label>
+        <label class="switch"><input type="checkbox" id="pushDown"><i></i>Provedor de push fora</label>
+        <button id="reset" class="link">Zerar</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap scenarios">
+    <span class="cap">Cenários</span>
     <button data-scenario="rajada">Rajada (8 compras em 3 s)</button>
     <button data-scenario="viagem">Deslocamento impossível</button>
     <button data-scenario="risco">País de risco online</button>
@@ -42,22 +53,22 @@
     <button data-scenario="repetir" class="ghost">Reenviar último evento</button>
   </section>
 
-  <section class="tiles">
+  <section class="wrap tiles">
     <div class="tile"><span>Eventos</span><b id="mEvents">0</b><small id="mRate">0/s</small></div>
     <div class="tile"><span>Alertas</span><b id="mAlerts">0</b><small id="mSev">0 médios · 0 graves</small></div>
-    <div class="tile"><span>p99 da avaliação</span><b id="mP99">–</b><small>meta do SLO: 500 ms ponta a ponta</small></div>
+    <div class="tile"><span>p99 da avaliação</span><b id="mP99">–</b><small>SLO: 500 ms ponta a ponta</small></div>
     <div class="tile"><span>Modo degradado</span><b id="mDegraded">0</b><small>avaliados sem contexto</small></div>
     <div class="tile"><span>Duplicatas barradas</span><b id="mDup">0</b><small>idempotência + alertId</small></div>
     <div class="tile"><span>Push ao cliente</span><b id="mPush">0</b><small id="mPushSub">0 em silêncio · 0 na DLQ</small></div>
   </section>
 
-  <main class="grid">
-    <section class="panel">
-      <div class="panel-head"><h2>Alertas</h2><span class="hint">cada alerta mostra as regras que dispararam</span></div>
+  <main class="wrap grid">
+    <section class="col">
+      <div class="col-head"><h2>Alertas</h2><span class="hint">cada alerta mostra as regras que dispararam</span></div>
       <ol id="alerts" class="feed"><li class="empty">Inicie o fluxo ou rode um cenário.</li></ol>
     </section>
 
-    <section class="panel">
+    <section class="col">
       <nav class="tabs">
         <button class="tab active" data-tab="rules">Regras</button>
         <button class="tab" data-tab="editor">Editar sem deploy</button>
@@ -100,7 +111,10 @@
   </main>
 
   <footer>
-    Simulação para demonstração: Kafka e Redis são representados em memória. A versão completa (Quarkus, Kafka, Redis, Prometheus, Grafana) está no repositório.
+    <div class="wrap foot">
+      <img class="logo-foot" src="itau-logo.png" alt="Itaú" width="21" height="20">
+      <p>Simulação para demonstração: Kafka e Redis são representados em memória. A versão completa (Quarkus, Kafka, Redis, Prometheus, Grafana) está no repositório. Projeto de case técnico, não é um canal oficial do banco.</p>
+    </div>
   </footer>
 
   <script type="module" src="app.js"></script>

@@ -6,3 +6,4 @@ out/
 *.iml
 .DS_Store
 .vercel/
+.superdesign/tmp/
