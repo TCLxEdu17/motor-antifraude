@@ -24,13 +24,15 @@ Cada decisão tem o porquê, as alternativas que considerei, o que se perde com 
 | [D16](#d16) | Registrar todas as decisões | Auditoria, falso positivo, backtesting | +7,5 MB/s de tráfego |
 | [D17](#d17) | Redis fora não derruba o health | Degradação não vira indisponibilidade | Precisa de alerta próprio para o modo degradado |
 | [D18](#d18) | Valor em centavos (`long`) | Exato e rápido | Moeda sem centavos precisa de cuidado |
-| [D19](#d19) | Núcleo hexagonal sem framework | Testável, portável, rápido | Uma camada de "fiação" a mais |
+| [D19](#d19) | Clean Architecture, com a regra verificada por ArchUnit | Testável, portável, e a arquitetura não degrada em silêncio | Mais tipos (portas, DTOs, fiação) |
 | [D20](#d20) | Virtual threads + semáforo | Concorrência alta com código bloqueante simples | Cuidado com pinning e limites de conexão |
 | [D21](#d21) | Métricas sem alta cardinalidade; trace pelo header | Custo controlado; trace ponta a ponta | Detalhe por evento só no trace e no log |
 | [D22](#d22) | Quarkus | Stack conhecida, nativo, startup rápido | — (Spring Boot também atenderia) |
 | [D23](#d23) | TTLs de deduplicação curtos (2 h / 15 min) | ~8 GB em vez de ~70 GB de Redis | Reenvio muito tardio depende do `alertId` |
 | [D24](#d24) | Latência medida pelo timestamp do Kafka | Simples, sem campo extra | Depende do relógio do produtor |
 | [D25](#d25) | JSON no case; Avro + Schema Registry em produção | Simples para o case | Sem contrato forte de esquema no case |
+| [D26](#d26) | Contrato no fio separado do domínio | Cada um evolui no seu ritmo | Código de mapeamento |
+| [D27](#d27) | Política de falha em decoradores | Caso de uso só orquestra | Não trocável de fora |
 
 ---
 
@@ -189,11 +191,26 @@ Cada decisão tem o porquê, as alternativas que considerei, o que se perde com 
 - **Trade-off:** moedas com outra quantidade de casas decimais exigiriam um campo de escala.
 
 <a id="d19"></a>
-### D19 · Núcleo hexagonal, sem framework
+### D19 · Clean Architecture, com a regra verificada por teste
 
-- **Decisão:** `fraud-core` só depende de Jackson. Casos de uso falam com portas (`FeatureStore`, `AlertPublisher`...); Kafka, Redis e Quarkus ficam nos adaptadores.
-- **Por quê:** o motor de regras e os casos de uso são o valor do sistema; eles foram testados aqui sem subir infraestrutura (39 testes em menos de 1 segundo). E trocar uma tecnologia é escrever um adaptador.
-- **Trade-off:** uma classe de "fiação" (`CoreWiring`) e interfaces a mais.
+- **Decisão:** três camadas (`domain`, `application`, `infrastructure`/adaptadores) com dependência só para dentro. Casos de uso são interfaces (`port.in`) e dependem de portas (`port.out`). Kafka, Redis, Jackson e Quarkus ficam nos adaptadores. A regra roda como teste ArchUnit no `mvn verify`.
+- **Por quê:** o motor de regras e os casos de uso são o valor do sistema; foram testados sem subir infraestrutura (59 testes do núcleo em menos de 1 segundo), e trocar uma tecnologia é escrever um adaptador. Verificar por teste evita o desgaste silencioso: ao ligar a regra, ela já achou duas violações que a revisão manual não tinha visto.
+- **Alternativas:** três módulos Maven (força a regra no compilador, mas triplica `pom.xml` e fiação); camadas só por convenção (barato, mas ninguém impede o desvio).
+- **Trade-off:** mais tipos (interfaces de porta, DTOs de contrato, mapeamentos) e uma classe de fiação por serviço. Detalhes em [CLEAN-ARCHITECTURE](CLEAN-ARCHITECTURE.md).
+
+<a id="d26"></a>
+### D26 · Contrato no fio separado do modelo de domínio
+
+- **Decisão:** os adaptadores trocam mensagens por DTOs (`TransactionMessage`, `AlertMessage`) e os convertem de e para o domínio.
+- **Por quê:** o formato do tópico evolui por regras de compatibilidade (campo novo, nome antigo), e o domínio evolui por regras de negócio. Se forem o mesmo tipo, mudar um quebra o outro. A conversão ainda passa pelas invariantes do domínio: mensagem malformada é recusada e vai para a DLQ.
+- **Trade-off:** código de mapeamento (coberto por teste de ida e volta).
+
+<a id="d27"></a>
+### D27 · Política de falha em decoradores das portas
+
+- **Decisão:** "na dúvida, processa" (idempotência) e "sem contexto, avalia em modo degradado" (features) são decoradores `FailOpen*`, e o caso de uso só orquestra.
+- **Por quê:** responsabilidade única: a política de falha fica num lugar só, testável, e o fluxo do caso de uso se lê de ponta a ponta sem `try/catch`.
+- **Trade-off:** os decoradores são montados no construtor do serviço, então a política não é trocável de fora. É proposital: ninguém monta o serviço sem ela.
 
 <a id="d20"></a>
 ### D20 · Virtual threads com semáforo

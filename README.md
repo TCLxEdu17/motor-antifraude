@@ -29,7 +29,7 @@ flowchart LR
 | Requisito do case | Como foi atendido | Onde |
 | --- | --- | --- |
 | Receber eventos em tempo real | Kafka, commit manual por lote, paralelismo por conta com ordem preservada | `TransactionConsumerRunner`, `KeyOrderedBatchExecutor` |
-| Lógica de detecção | Regras sem estado e com estado (velocidade, soma em janela, deslocamento impossível, dispositivo novo, threshold pelo perfil), compostas com `all`/`any`/`not`, score 0–100 | `fraud-core/rules`, `enrich.lua` |
+| Lógica de detecção | Regras sem estado e com estado (velocidade, soma em janela, deslocamento impossível, dispositivo novo, threshold pelo perfil), compostas com `all`/`any`/`not`, score 0–100 | `fraud-core/domain/rule`, `enrich.lua` |
 | Alertas internos e externos | Tópico de alertas (interno) + serviço de notificação push (externo) | `KafkaAlertPublisher`, `notification-service` |
 | Funcionar com dependência fora | Redis fora → modo degradado (regras sem estado seguem); push fora → circuit breaker + DLQ + reprocessamento | `DetectTransactionService`, `PushGateway` |
 | Idempotência e alerta sem duplicata | Evento processado marcado após publicar; contexto idempotente por evento (retrato); `alertId` determinístico; produtor Kafka idempotente; push com `Idempotency-Key` | ver [DECISOES](docs/DECISOES.md#d07) |
@@ -96,7 +96,7 @@ curl -X POST localhost:8081/admin/notifications/dlq/redrive -H 'X-Admin-Key: dem
 ## Estrutura
 
 ```
-fraud-core/            núcleo sem framework: domínio, DSL, motor, casos de uso, portas (testado)
+fraud-core/            núcleo sem framework, em camadas: domain, application (casos de uso e portas), infrastructure
 detection-service/     Quarkus: Kafka, Redis (Lua), admin de regras, métricas, tracing, health
 notification-service/  Quarkus: consumo de alertas, push com resiliência, DLQ e reprocessamento
 load-generator/        carga com cenários normais e suspeitos
@@ -106,7 +106,7 @@ web/                   interface de demonstração (estática, publicável na Ve
 docs/                  arquitetura, decisões, testes, segurança, operação, limitações, perguntas
 ```
 
-O núcleo segue **arquitetura hexagonal** (portas e adaptadores): o motor de regras e os casos de uso não conhecem Kafka, Redis nem Quarkus. Trocar o Redis por outro store, ou o Kafka por Kinesis, é escrever um adaptador.
+O código segue **Clean Architecture** (portas e adaptadores): `infrastructure/adapters → application → domain`. O motor de regras e os casos de uso não conhecem Kafka, Redis nem Quarkus, e a regra de dependência é verificada por ArchUnit no `mvn verify`. Trocar o Redis por outro store, ou o Kafka por Kinesis, é escrever um adaptador. Pacotes, SOLID e o que mudou: [docs/CLEAN-ARCHITECTURE.md](docs/CLEAN-ARCHITECTURE.md).
 
 ## Números medidos
 

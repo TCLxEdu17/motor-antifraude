@@ -1,7 +1,9 @@
 package br.com.fraudengine.loadgen;
 
-import br.com.fraudengine.core.domain.Channel;
-import br.com.fraudengine.core.domain.Transaction;
+import br.com.fraudengine.core.domain.transaction.Channel;
+import br.com.fraudengine.core.domain.transaction.Transaction;
+import br.com.fraudengine.core.infrastructure.contract.TransactionMessage;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -62,7 +64,7 @@ public final class LoadGenerator {
                     String account = "acc-" + r.nextInt(accounts);
                     String scenario = r.nextDouble(100) < fraudPct ? pickFraud(r) : "normal";
                     for (Transaction tx : scenario(scenario, account, r)) {
-                        producer.send(new ProducerRecord<>(topic, tx.accountId(), json.writeValueAsString(tx)));
+                        producer.send(new ProducerRecord<>(topic, tx.accountId(), json.writeValueAsString(TransactionMessage.from(tx))));
                         emitted++;
                     }
                     sent.computeIfAbsent(scenario, k -> new AtomicLong()).incrementAndGet();

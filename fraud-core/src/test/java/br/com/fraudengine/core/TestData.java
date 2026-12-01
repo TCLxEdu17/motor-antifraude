@@ -1,9 +1,9 @@
 package br.com.fraudengine.core;
 
-import br.com.fraudengine.core.domain.Channel;
-import br.com.fraudengine.core.domain.Features;
-import br.com.fraudengine.core.domain.TimeWindow;
-import br.com.fraudengine.core.domain.Transaction;
+import br.com.fraudengine.core.domain.transaction.Channel;
+import br.com.fraudengine.core.domain.transaction.Features;
+import br.com.fraudengine.core.domain.transaction.TimeWindow;
+import br.com.fraudengine.core.domain.transaction.Transaction;
 
 import java.io.IOException;
 import java.io.InputStream;

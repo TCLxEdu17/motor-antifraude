@@ -236,3 +236,26 @@ Respostas curtas, para servir de base. Em pergunta difícil, a estrutura que fun
 
 **71. Como você usou IA no case?**
 > Está declarado em USO-DE-IA: onde a IA gerou, onde eu decidi e como validei. A banca pode perguntar de qualquer parte, e eu respondo por todas as decisões.
+
+## Arquitetura e código
+
+**72. Por que Clean Architecture num case de 7 dias?**
+> Porque o valor está no motor de regras e nos casos de uso, e eles precisam ser testados sem infraestrutura e sobreviver à troca de tecnologia. O custo foi pequeno: portas, DTOs e uma classe de fiação por serviço. E as regras de dependência rodam como teste, então a arquitetura não se desfaz sozinha.
+
+**73. Como você garante que alguém não importa o Kafka no domínio?**
+> Com testes ArchUnit no `mvn verify`: domínio e aplicação não podem depender de Jackson, Kafka, Redis, Quarkus, Micrometer nem OpenTelemetry. Ao ligar essas regras elas já acharam duas violações minhas, uma porta com tipo da implementação e constantes `NOOP` dentro das interfaces.
+
+**74. Por que DTOs de contrato se o record de domínio já serializa?**
+> Porque o formato do tópico e o modelo de negócio mudam por motivos diferentes. Com o record de domínio no fio, qualquer renomeação interna quebra todo consumidor. O DTO também deixa a invariante do domínio recusar mensagem malformada.
+
+**75. Por que não separar em módulos Maven?**
+> Forçaria a regra no compilador, mas triplicaria `pom.xml` e fiação. Troquei isso por ArchUnit, que dá a mesma garantia com menos custo. As dependências já apontam para o lado certo, então dividir depois é mecânico.
+
+**76. Onde fica a regra de negócio do kill switch?**
+> Em `RuleSetManagementService`: a versão sempre cresce e o kill switch é a mesma regra com outro modo e a versão seguinte. O controller REST só autentica e traduz exceção em status. Antes essa lógica morava no controller e não era testável sem HTTP.
+
+**77. O que o teste de ponta a ponta achou que os testes unitários não acharam?**
+> O reprocessamento da DLQ devolvia zero com a fila cheia: o laço parava no primeiro `poll` vazio, que acontece enquanto o consumidor ainda entra no grupo. Era um defeito anterior à refatoração. Agora espera a atribuição de partições. É o argumento para ter Testcontainers como próximo passo.
+
+**78. Por que a política de falha ficou em decoradores?**
+> Para o caso de uso só orquestrar. "Na dúvida, processa" e "sem contexto, avalia degradado" são políticas, e ficam num lugar só e testáveis. O trade-off é que são montadas no construtor do serviço, então não são trocáveis de fora, e isso é proposital.

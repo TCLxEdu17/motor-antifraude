@@ -26,6 +26,10 @@ flowchart LR
 
 O motor **não bloqueia a transação**: ele gera alertas. Essa premissa guia a decisão de falha (seguir avaliando com o que houver, em vez de parar). Se o case evoluir para bloqueio síncrono na autorização, o desenho muda; está discutido em [DECISOES](DECISOES.md#d15).
 
+## Camadas
+
+O código segue Clean Architecture: `infrastructure/adapters → application → domain`, com as setas só para dentro e a regra verificada no build. Detalhes, pacotes e SOLID em [CLEAN-ARCHITECTURE](CLEAN-ARCHITECTURE.md).
+
 ## Componentes
 
 ```mermaid
@@ -33,7 +37,7 @@ flowchart TB
     T[[fraud.transactions.v1<br/>64 partições · chave = conta]] --> CONS
     subgraph DET[detection-service · N instâncias]
       CONS[Consumidores Kafka<br/>1 por thread] --> EXEC[Executor por chave<br/>virtual threads, ordem por conta]
-      EXEC --> UC[DetectTransactionService]
+      EXEC --> UC[DetectTransactionUseCase]
       UC --> ENG[RuleEngine<br/>função pura]
       REG[RuleSetRegistry<br/>troca atômica] --> ENG
     end
@@ -42,7 +46,7 @@ flowchart TB
     UC -.->|assíncrono| D[[fraud.decisions.v1]]
     UC -.->|falha após retries| DLQ1[[fraud.transactions.dlq.v1]]
     RULES[[fraud.rules.v1<br/>compactado]] --> REG
-    ADMIN[RulesAdminResource] -->|valida e publica| RULES
+    ADMIN[RulesAdminResource] -->|ManageRuleSetUseCase| RULES
     A --> NOTS[notification-service]
     NOTS -->|timeout · retry · breaker · bulkhead| PUSH[Provedor de push]
     NOTS -.-> DLQ2[[fraud.notifications.dlq.v1]]
@@ -51,7 +55,7 @@ flowchart TB
 
 | Componente | Responsabilidade | Escala por |
 | --- | --- | --- |
-| `fraud-core` | Domínio, DSL, motor, casos de uso. Sem framework | — (biblioteca) |
+| `fraud-core` | Domínio, casos de uso e portas, mais adaptadores sem rede (JSON, memória, contratos). Sem framework. Camadas verificadas por ArchUnit: [CLEAN-ARCHITECTURE](CLEAN-ARCHITECTURE.md) | — (biblioteca) |
 | `detection-service` | Consumir, enriquecer, avaliar, publicar | Partições do Kafka |
 | `notification-service` | Entregar alertas graves ao cliente com resiliência | Volume de alertas (baixo) |
 | Redis | Contexto do cliente (janelas, localização, dispositivos, perfil) e idempotência | Shards por hash da conta |
