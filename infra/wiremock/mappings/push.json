@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/v1/push"
+  },
+  "response": {
+    "status": 202,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "status": "queued" },
+    "delayDistribution": { "type": "lognormal", "median": 40, "sigma": 0.4 }
+  }
+}

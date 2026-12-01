@@ -1,0 +1,61 @@
+# Alertas operacionais (SRE). Cada um aponta para um runbook em docs/OPERACAO.md.
+# Em produção, as mesmas regras viram monitores no Datadog ou no Dynatrace.
+groups:
+  - name: motor-antifraude
+    rules:
+      - alert: LatenciaAcimaDoSLO
+        expr: histogram_quantile(0.99, sum(rate(fraud_detection_latency_seconds_bucket[5m])) by (le)) > 0.5
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "p99 da detecção acima de 500 ms"
+          runbook: "docs/OPERACAO.md#latencia-acima-do-slo"
+
+      - alert: QuedaDeThroughput
+        expr: sum(rate(fraud_events_total[5m])) < 0.5 * sum(rate(fraud_events_total[5m] offset 1w))
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "Eventos processados abaixo de 50% do mesmo horário da semana passada"
+          runbook: "docs/OPERACAO.md#queda-de-throughput"
+
+      - alert: LagDoConsumidorCrescendo
+        expr: max(kafka_consumer_fetch_manager_records_lag_max) > 50000 and deriv(max(kafka_consumer_fetch_manager_records_lag_max)[5m:]) > 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Lag do Kafka acima de 50 mil e crescendo: a detecção não acompanha a entrada"
+          runbook: "docs/OPERACAO.md#queda-de-throughput"
+
+      - alert: PicoDeAlertasPorRegra
+        expr: |
+          sum(rate(fraud_rule_hits_total{mode="active"}[10m])) by (rule)
+            > 3 * sum(rate(fraud_rule_hits_total{mode="active"}[1h] offset 1d)) by (rule)
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "Regra {{ $labels.rule }} disparando 3x acima do normal (possível falso positivo)"
+          runbook: "docs/OPERACAO.md#pico-de-falsos-positivos"
+
+      - alert: ModoDegradado
+        expr: sum(rate(fraud_degraded_total[5m])) by (dependency) > 0
+        for: 2m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Detecção em modo degradado: {{ $labels.dependency }} indisponível"
+          runbook: "docs/OPERACAO.md#dependencia-indisponivel"
+
+      - alert: MensagensNaDLQ
+        expr: sum(increase(fraud_dlq_total[10m])) > 0 or sum(increase(fraud_notifications_total{result="dlq"}[10m])) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: "Mensagens na DLQ exigem análise"
+          runbook: "docs/OPERACAO.md#mensagens-na-dlq"
+
+      - alert: VersoesDeRegraDivergentes
+        expr: count(count_values("versao", fraud_ruleset_version)) > 1
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Instâncias com versões diferentes de regras há mais de 5 minutos"
+          runbook: "docs/OPERACAO.md#versoes-de-regra-divergentes"

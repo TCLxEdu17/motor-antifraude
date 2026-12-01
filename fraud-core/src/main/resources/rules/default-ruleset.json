@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "alertThreshold": 50,
+  "highSeverityThreshold": 80,
+  "rules": [
+    {
+      "id": "valor-alto",
+      "description": "Transação acima de R$ 5.000",
+      "mode": "ACTIVE",
+      "weight": 30,
+      "when": { "amount": { "gt": 500000 } }
+    },
+    {
+      "id": "valor-acima-do-perfil",
+      "description": "Valor acima de 5x o ticket médio do cliente",
+      "mode": "ACTIVE",
+      "weight": 30,
+      "when": { "amount": { "gt": { "avgTicketTimes": 5 } } }
+    },
+    {
+      "id": "rajada-1m",
+      "description": "Mais de 5 transações no mesmo minuto",
+      "mode": "ACTIVE",
+      "weight": 50,
+      "when": { "txCount": { "window": "1m", "gt": 5 } }
+    },
+    {
+      "id": "soma-alta-1h",
+      "description": "Mais de R$ 20.000 movimentados em 1 hora",
+      "mode": "ACTIVE",
+      "weight": 30,
+      "when": { "amountSum": { "window": "1h", "gt": 2000000 } }
+    },
+    {
+      "id": "deslocamento-impossivel",
+      "description": "Velocidade implícita desde a última compra acima de 900 km/h",
+      "mode": "ACTIVE",
+      "weight": 70,
+      "when": { "travelSpeedKmh": { "gt": 900 } }
+    },
+    {
+      "id": "dispositivo-novo-madrugada",
+      "description": "Dispositivo novo, de madrugada, com valor acima de R$ 1.000",
+      "mode": "ACTIVE",
+      "weight": 60,
+      "when": {
+        "all": [
+          { "newDevice": true },
+          { "hour": { "between": [0, 6] } },
+          { "amount": { "gt": 100000 } }
+        ]
+      }
+    },
+    {
+      "id": "ecommerce-fora-do-pais",
+      "description": "Compra online em país diferente do de residência",
+      "mode": "ACTIVE",
+      "weight": 25,
+      "when": {
+        "all": [
+          { "channel": { "eq": "ECOMMERCE" } },
+          { "country": { "neq": { "profile": "homeCountry" } } }
+        ]
+      }
+    },
+    {
+      "id": "pais-de-risco",
+      "description": "País em lista de risco (lista mantida pela área de risco)",
+      "mode": "ACTIVE",
+      "weight": 40,
+      "when": { "country": { "in": ["XA", "XB"] } }
+    },
+    {
+      "id": "pix-madrugada",
+      "description": "Pix acima de R$ 3.000 entre 23h e 5h (em observação)",
+      "mode": "SHADOW",
+      "weight": 40,
+      "when": {
+        "all": [
+          { "channel": { "eq": "PIX" } },
+          { "hour": { "between": [23, 5] } },
+          { "amount": { "gt": 300000 } }
+        ]
+      }
+    }
+  ]
+}

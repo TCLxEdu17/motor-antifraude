@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Motor Antifraude · case técnico</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23111827'/><path d='M9 17l5 5 9-11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#111827"/><path d="M9 17l5 5 9-11" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div>
+        <h1>Motor de Detecção de Transações Suspeitas</h1>
+        <p class="sub">Case técnico · o motor de regras roda no seu navegador, com a mesma DSL do serviço Java</p>
+      </div>
+    </div>
+    <div class="status">
+      <span class="pill" id="ruleVersion">regras v1</span>
+      <span class="pill ok" id="redisStatus">contexto ok</span>
+    </div>
+  </header>
+
+  <section class="controls">
+    <button id="toggleRun" class="primary">Iniciar fluxo</button>
+    <label class="slider">Eventos/s <input id="tps" type="range" min="1" max="300" value="40"><b id="tpsValue">40</b></label>
+    <label class="switch"><input type="checkbox" id="redisDown"> Redis fora</label>
+    <label class="switch"><input type="checkbox" id="pushDown"> Provedor de push fora</label>
+    <span class="spacer"></span>
+    <button id="reset" class="ghost">Zerar</button>
+  </section>
+
+  <section class="scenarios">
+    <span class="label">Cenários</span>
+    <button data-scenario="rajada">Rajada (8 compras em 3 s)</button>
+    <button data-scenario="viagem">Deslocamento impossível</button>
+    <button data-scenario="risco">País de risco online</button>
+    <button data-scenario="perfil">Valor acima do perfil</button>
+    <button data-scenario="madrugada">Dispositivo novo de madrugada</button>
+    <button data-scenario="pix">Pix de madrugada (sombra)</button>
+    <button data-scenario="repetir" class="ghost">Reenviar último evento</button>
+  </section>
+
+  <section class="tiles">
+    <div class="tile"><span>Eventos</span><b id="mEvents">0</b><small id="mRate">0/s</small></div>
+    <div class="tile"><span>Alertas</span><b id="mAlerts">0</b><small id="mSev">0 médios · 0 graves</small></div>
+    <div class="tile"><span>p99 da avaliação</span><b id="mP99">–</b><small>meta do SLO: 500 ms ponta a ponta</small></div>
+    <div class="tile"><span>Modo degradado</span><b id="mDegraded">0</b><small>avaliados sem contexto</small></div>
+    <div class="tile"><span>Duplicatas barradas</span><b id="mDup">0</b><small>idempotência + alertId</small></div>
+    <div class="tile"><span>Push ao cliente</span><b id="mPush">0</b><small id="mPushSub">0 em silêncio · 0 na DLQ</small></div>
+  </section>
+
+  <main class="grid">
+    <section class="panel">
+      <div class="panel-head"><h2>Alertas</h2><span class="hint">cada alerta mostra as regras que dispararam</span></div>
+      <ol id="alerts" class="feed"><li class="empty">Inicie o fluxo ou rode um cenário.</li></ol>
+    </section>
+
+    <section class="panel">
+      <nav class="tabs">
+        <button class="tab active" data-tab="rules">Regras</button>
+        <button class="tab" data-tab="editor">Editar sem deploy</button>
+        <button class="tab" data-tab="push">Notificações</button>
+        <button class="tab" data-tab="stream">Fluxo</button>
+      </nav>
+
+      <div class="tabpane active" id="tab-rules">
+        <p class="hint">Mudar o modo publica uma versão nova na hora: é o kill switch do runbook de falso positivo.</p>
+        <table class="rules">
+          <thead><tr><th>Regra</th><th>Peso</th><th>Modo</th><th class="num">Disparos</th></tr></thead>
+          <tbody id="rulesBody"></tbody>
+        </table>
+        <p class="hint" id="thresholds"></p>
+      </div>
+
+      <div class="tabpane" id="tab-editor">
+        <p class="hint">Valide e publique um conjunto novo. A versão precisa ser maior que a atual; um conjunto inválido nunca substitui o que está rodando.</p>
+        <textarea id="ruleJson" spellcheck="false"></textarea>
+        <div class="row">
+          <button id="validate" class="ghost">Validar</button>
+          <button id="publish" class="primary">Publicar</button>
+          <button id="loadV2" class="ghost">Carregar exemplo v2</button>
+          <button id="loadCurrent" class="ghost">Recarregar atual</button>
+        </div>
+        <pre id="editorMsg" class="msg"></pre>
+      </div>
+
+      <div class="tabpane" id="tab-push">
+        <p class="hint">Só alertas graves notificam o cliente. Mesma conta em menos de 10 min fica em silêncio; com o provedor fora, a mensagem vai para a DLQ.</p>
+        <div class="row"><button id="redrive" class="ghost">Reprocessar DLQ</button></div>
+        <ol id="pushes" class="feed small"><li class="empty">Nenhuma notificação ainda.</li></ol>
+      </div>
+
+      <div class="tabpane" id="tab-stream">
+        <p class="hint">Últimos eventos processados.</p>
+        <ol id="stream" class="feed small mono"></ol>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Simulação para demonstração: Kafka e Redis são representados em memória. A versão completa (Quarkus, Kafka, Redis, Prometheus, Grafana) está no repositório.
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

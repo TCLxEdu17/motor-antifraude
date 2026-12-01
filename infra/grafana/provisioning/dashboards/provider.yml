@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: motor-antifraude
+    folder: Antifraude
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards
