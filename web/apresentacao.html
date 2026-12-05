@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apresentação · Motor Antifraude</title>
+  <link rel="icon" type="image/png" href="itau-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="apresentacao.css">
+</head>
+<body>
+<div class="viewport"><div class="deck">
+
+<!-- 1 · capa -->
+<section class="slide cover no-chrome">
+  <img src="itau-logo.png" alt="" width="54" height="51" style="margin-bottom:40px">
+  <p class="kicker">Case técnico · backend</p>
+  <h1>Motor de Detecção de Transações Suspeitas <b>em tempo real</b></h1>
+  <p class="lead muted">8 mil transações por segundo na média, 25 mil no pico, alerta em menos de 500 ms. Sem perder evento, sem alerta duplicado, com regras que mudam sem deploy.</p>
+  <p class="who"><b>Luis Eduardo Gonçalves de Macedo</b> · Senior Software Engineer</p>
+  <aside class="notes"><p>"O desafio era construir um motor que recebe transações em tempo real, detecta as suspeitas e avisa duas pontas: a equipe antifraude e o cliente."</p><p>Tecla N abre e fecha estas notas. F para tela cheia.</p></aside>
+</section>
+
+<!-- 2 · entregáveis -->
+<section class="slide" data-covers="1,2,3,4,5,6,7">
+  <div class="body">
+    <p class="kicker">Roteiro</p>
+    <h1>Sete entregáveis, e eu vou ticando cada um</h1>
+    <ul class="checklist">
+      <li data-i="1"><span class="box">✓</span><span class="what"><b>Arquitetura do motor:</b> 8k TPS média, 25k pico, alerta em até 500 ms</span><span class="where">slides 4 a 10, 15 e 16</span></li>
+      <li data-i="2"><span class="box">✓</span><span class="what"><b>Idempotência:</b> a mesma transação nunca gera dois alertas</span><span class="where">slides 7 e 9</span></li>
+      <li data-i="3"><span class="box">✓</span><span class="what"><b>Integração:</b> como recebe as transações e como notifica o cliente</span><span class="where">slides 5 e 10</span></li>
+      <li data-i="4"><span class="box">✓</span><span class="what"><b>Regras sem redeploy:</b> o negócio ajusta parâmetros sem subir versão</span><span class="where">slide 11</span></li>
+      <li data-i="5"><span class="box">✓</span><span class="what"><b>Segurança e LGPD</b></span><span class="where">slide 13</span></li>
+      <li data-i="6"><span class="box">✓</span><span class="what"><b>SRE:</b> observabilidade, falhas e resiliência</span><span class="where">slides 12 e 14</span></li>
+      <li data-i="7"><span class="box">✓</span><span class="what"><b>Uso de IA:</b> onde usei e onde corrigi</span><span class="where">slide 18</span></li>
+    </ul>
+    <p class="muted" style="font-size:14px;margin-top:14px">Clique para ticar · fica salvo neste navegador · <a href="#" id="resetChecks" style="color:inherit">limpar</a></p>
+  </div>
+  <aside class="notes"><p>Abrir com este slide e voltar nele no fim. O cabeçalho de cada slide mostra em laranja qual entregável ele cobre.</p><p>Se vierem duas perguntas juntas: dizer qual item do checklist cada uma toca e responder uma de cada vez. "Respondi a primeira; agora a segunda."</p></aside>
+</section>
+
+<!-- 3 · premissas -->
+<section class="slide" data-covers="1">
+  <div class="body">
+    <p class="kicker">Antes de desenhar</p>
+    <h1>Três premissas que mudam a arquitetura</h1>
+    <div class="cols3">
+      <div class="card accent"><div class="num">1</div><p><b>O motor alerta; não bloqueia a transação.</b> Quando uma dependência cai, sigo avaliando com o que tenho em vez de travar.</p></div>
+      <div class="card accent"><div class="num">2</div><p><b>Os 500 ms valem até o alerta estar no canal interno.</b> O push depende de um provedor externo, é assíncrono e tem SLO próprio.</p></div>
+      <div class="card accent"><div class="num">3</div><p><b>Os dados sensíveis chegam tokenizados.</b> O motor nunca vê número de cartão; trabalha com token e ID interno da conta.</p></div>
+    </div>
+    <div class="trade"><span class="cap">Se mudar</span><p>Se o motor ficasse no caminho da autorização, "aprovar sem análise" ou "negar por segurança" vira decisão de negócio por produto, e o orçamento cai para dezenas de milissegundos.</p></div>
+  </div>
+  <aside class="notes"><p>"Antes de desenhar qualquer caixa, eu li o enunciado procurando as frases que mudam a arquitetura: continuar funcionando com serviço auxiliar fora, sem alerta duplicado, regras sem redeploy e monitoramento de três incidentes."</p><p>"Se a banca discordar de alguma premissa, eu mostro o que mudaria."</p></aside>
+</section>
+
+<!-- 4 · arquitetura -->
+<section class="slide" data-covers="1,3">
+  <div class="body">
+    <p class="kicker">Visão geral</p>
+    <h1 style="margin-bottom:12px">Uma ida ao Redis, uma função pura, <b>um alerta confirmado</b></h1>
+    <svg viewBox="0 0 1136 470" width="1136" height="470" font-family="Inter, sans-serif" role="img" aria-label="Arquitetura do motor antifraude">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8A8A8A"/></marker></defs>
+      <g fill="none" stroke="#8A8A8A" stroke-width="1.5">
+        <path d="M130 200H160" marker-end="url(#ar)"/>
+        <path d="M310 200H340" marker-end="url(#ar)"/>
+        <path d="M310 288H356" marker-end="url(#ar)"/>
+        <path d="M470 340V380" marker-start="url(#ar)" marker-end="url(#ar)"/>
+        <path d="M600 200H630" marker-end="url(#ar)"/>
+        <path d="M600 322H630" stroke-dasharray="5 5" marker-end="url(#ar)"/>
+        <path d="M580 340V412H630" stroke-dasharray="5 5" marker-end="url(#ar)"/>
+        <path d="M705 160V92H810" marker-end="url(#ar)"/>
+        <path d="M780 200H810" stroke-dasharray="5 5" marker-end="url(#ar)"/>
+        <path d="M980 200H1010" stroke-dasharray="5 5" marker-end="url(#ar)"/>
+        <path d="M470 160V176" marker-end="url(#ar)"/>
+        <path d="M470 240V256" marker-end="url(#ar)"/>
+      </g>
+      <g text-anchor="middle" fill="#1A1A1A">
+        <rect x="0" y="168" width="130" height="64" rx="8" fill="#fff" stroke="#BDBDBD" stroke-width="1.5"/>
+        <text x="65" y="194" font-size="14" font-weight="600">Origem</text><text x="65" y="214" font-size="12" fill="#6B6B6B">cartões · Pix · app</text>
+
+        <rect x="160" y="160" width="150" height="80" rx="8" fill="#FFF3E6" stroke="#EC7000" stroke-width="2"/>
+        <text x="235" y="184" font-size="14" font-weight="600">Kafka: transações</text><text x="235" y="204" font-size="12">64 partições</text><text x="235" y="221" font-size="12">chave = conta</text>
+
+        <rect x="160" y="248" width="150" height="80" rx="8" fill="#fff" stroke="#BDBDBD" stroke-width="1.5"/>
+        <text x="235" y="272" font-size="14" font-weight="600">Regras (JSON)</text><text x="235" y="292" font-size="12" fill="#6B6B6B">tópico compactado</text><text x="235" y="309" font-size="12" fill="#6B6B6B">sombra · kill switch</text>
+
+        <rect x="340" y="60" width="260" height="280" rx="10" fill="none" stroke="#EC7000" stroke-width="2"/>
+        <text x="356" y="86" font-size="14" font-weight="600" text-anchor="start">detection-service</text>
+        <text x="584" y="86" font-size="12" fill="#6B6B6B" text-anchor="end">sem estado</text>
+        <rect x="356" y="96" width="228" height="64" rx="8" fill="#fff" stroke="#BDBDBD" stroke-width="1.5"/>
+        <text x="470" y="122" font-size="14" font-weight="600">Consumidor em lote</text><text x="470" y="142" font-size="12" fill="#6B6B6B">paralelo entre contas</text>
+        <rect x="356" y="176" width="228" height="64" rx="8" fill="#fff" stroke="#BDBDBD" stroke-width="1.5"/>
+        <text x="470" y="202" font-size="14" font-weight="600">Caso de uso</text><text x="470" y="222" font-size="12" fill="#6B6B6B">contexto → decide → publica</text>
+        <rect x="356" y="256" width="228" height="64" rx="8" fill="#fff" stroke="#BDBDBD" stroke-width="1.5"/>
+        <text x="470" y="282" font-size="14" font-weight="600">Motor de regras</text><text x="470" y="302" font-size="12" fill="#6B6B6B">função pura · p99 2 µs</text>
+
+        <rect x="380" y="380" width="180" height="64" rx="8" fill="#fff" stroke="#BDBDBD" stroke-width="1.5"/>
+        <text x="470" y="406" font-size="14" font-weight="600">Redis</text><text x="470" y="426" font-size="12" fill="#6B6B6B">1 ida · script Lua</text>
+
+        <rect x="630" y="160" width="150" height="80" rx="8" fill="#FFF3E6" stroke="#EC7000" stroke-width="2"/>
+        <text x="705" y="184" font-size="14" font-weight="600">Kafka: alertas</text><text x="705" y="204" font-size="12">acks=all</text><text x="705" y="221" font-size="12">ID determinístico</text>
+
+        <rect x="630" y="290" width="150" height="64" rx="8" fill="#fff" stroke="#BDBDBD" stroke-width="1.5"/>
+        <text x="705" y="316" font-size="14" font-weight="600">Decisões → lake</text><text x="705" y="336" font-size="12" fill="#6B6B6B">todo evento</text>
+
+        <rect x="630" y="380" width="150" height="64" rx="8" fill="#fff" stroke="#BDBDBD" stroke-width="1.5"/>
+        <text x="705" y="406" font-size="14" font-weight="600">DLQ</text><text x="705" y="426" font-size="12" fill="#6B6B6B">após os retries</text>
+
+        <rect x="810" y="60" width="170" height="64" rx="8" fill="#fff" stroke="#BDBDBD" stroke-width="1.5"/>
+        <text x="895" y="86" font-size="14" font-weight="600">Equipe antifraude</text><text x="895" y="106" font-size="12" fill="#6B6B6B">todos os alertas</text>
+
+        <rect x="810" y="160" width="170" height="80" rx="8" fill="#fff" stroke="#BDBDBD" stroke-width="1.5"/>
+        <text x="895" y="184" font-size="14" font-weight="600">notification-service</text><text x="895" y="204" font-size="12" fill="#6B6B6B">retry · breaker · DLQ</text><text x="895" y="221" font-size="12" fill="#6B6B6B">silêncio de 10 min</text>
+
+        <rect x="1010" y="160" width="126" height="80" rx="8" fill="#fff" stroke="#BDBDBD" stroke-width="1.5"/>
+        <text x="1073" y="184" font-size="14" font-weight="600">Push</text><text x="1073" y="204" font-size="12" fill="#6B6B6B">ao cliente</text><text x="1073" y="221" font-size="12" fill="#6B6B6B">Idempotency-Key</text>
+      </g>
+      <text x="0" y="466" font-size="12" fill="#6B6B6B">Laranja: caminho síncrono até o alerta (~80 ms dos 500). Tracejado: assíncrono, não segura o alerta.</text>
+    </svg>
+  </div>
+  <aside class="notes"><p>"Dois serviços, Kafka no meio e Redis do lado. As transações entram particionadas por conta; a detecção busca o contexto no Redis, decide e publica o alerta; um serviço separado avisa o cliente; as regras chegam por um tópico próprio, sem deploy."</p></aside>
+</section>
+
+<!-- 5 · etapa 1 -->
+<section class="slide" data-covers="1,3">
+  <div class="body">
+    <p class="kicker">Etapa 1 · Entrada</p>
+    <h1>Kafka com a conta como <b>partition key</b>: ordem por cliente</h1>
+    <div class="cols">
+      <ul class="clean">
+        <li><b>Por que a conta:</b> regras de velocidade, deslocamento e dispositivo comparam cada compra com a anterior. Mesma key, mesma partição, mesma ordem, um consumidor só.</li>
+        <li><b>Por que 64 partições:</b> 25 mil ÷ 64 ≈ 400/s por partição. 64 é o teto de consumidores paralelos e divide redondo entre 8 pods. Aumentar depois muda o mapeamento e quebra a ordem.</li>
+        <li><b>Backpressure de graça:</b> se a detecção atrasa, o lag cresce e nada se perde. Retenção de 7 dias permite reprocessar.</li>
+      </ul>
+      <div>
+        <h3>Alternativas</h3>
+        <table class="t compact">
+          <tr><td>SQS</td><td>Ordem só no FIFO, com vazão limitada; mensagem some depois de lida</td></tr>
+          <tr><td>Kinesis</td><td>Atenderia (ordem por shard). Kafka pelo ecossistema, portabilidade e porque o time já opera</td></tr>
+          <tr><td>REST síncrono</td><td>Acopla a origem à minha disponibilidade</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="trade"><span class="cap">O que eu perco</span><p>Cluster para operar (MSK reduz). Conta muito ativa vira <i>hot partition</i>: monitoro lag por partição; meio-termo é usar o cartão como key.</p></div>
+  </div>
+  <aside class="notes"><p>Exemplo da ordem: compra em São Paulo às 10h00 e em Lisboa às 10h05. Se chegarem invertidas, a conta de distância pelo tempo sai errada.</p><p>Uma partição aguenta muito mais que 400/s; o gargalo é o consumidor, não o broker. Muitas partições (milhares por broker) deixam rebalance e eleição de líder lentos; 64 está longe disso.</p><p>MSK provisionado para carga alta e constante; Serverless é defensável se a equipe quer zero operação.</p></aside>
+</section>
+
+<!-- 6 · etapa 2 -->
+<section class="slide" data-covers="1">
+  <div class="body">
+    <p class="kicker">Etapa 2 · Consumo</p>
+    <h1>Lote de até 500, <b>paralelo entre contas</b>, em ordem dentro da conta</h1>
+    <div class="cols">
+      <ul class="clean">
+        <li><b>Laço contínuo de poll:</b> termina um lote, pede o próximo. <code>fetch.max.wait.ms</code> baixo para não gastar o orçamento esperando.</li>
+        <li><b>Paralelismo por chave:</b> um evento por vez por partição limitaria a ~1 mil/s (1 ms de Redis). Agrupando por conta, multiplico sem quebrar a ordem.</li>
+        <li><b>Virtual threads + semáforo:</b> milhares de esperas de I/O com código sequencial; 64 contas simultâneas por consumidor é o bulkhead do pool do Redis.</li>
+        <li><b>Commit manual depois do lote:</b> é o que garante at-least-once. Caiu no meio, o lote volta inteiro.</li>
+      </ul>
+      <div>
+        <h3>Alternativas</h3>
+        <table class="t compact">
+          <tr><td>SmallRye</td><td>Padrão do Quarkus, mas menos controle de commit e paralelismo por chave</td></tr>
+          <tr><td>Parallel Consumer</td><td>Confluent faz exatamente isso: evolução natural</td></tr>
+          <tr><td>Reativo</td><td>Eficiente, mais difícil de ler e depurar</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="trade"><span class="cap">O que eu perco</span><p>Código próprio de concorrência para manter; um evento lento atrasa o commit do lote; cuidado com pinning (nada de I/O dentro de <code>synchronized</code>).</p></div>
+  </div>
+  <aside class="notes"><p>"Puxa, organiza por cliente, decide e só depois confirma."</p><p><code>max.poll.interval.ms</code>: se o consumidor demorar mais que isso entre polls, o Kafka rebalanceia. Por isso o lote precisa ser rápido.</p></aside>
+</section>
+
+<!-- 7 · etapas 3 e 4 -->
+<section class="slide" data-covers="1,2">
+  <div class="body">
+    <p class="kicker">Etapas 3 e 4 · Contexto</p>
+    <h1>Uma ida ao Redis traz <b>todo o contexto</b> do cliente</h1>
+    <div class="cols">
+      <div>
+        <ul class="clean small">
+          <li><b>Já processado?</b> Marca do <code>eventId</code> por 2 h. Se o Redis não responde, sigo (fail-open): outras camadas seguram a duplicata.</li>
+          <li><b>Script Lua atômico:</b> registra a compra, conta 1 min / 10 min / 1 h, soma valores, última localização, dispositivo conhecido e perfil (ticket médio, país).</li>
+          <li><b>Snapshot:</b> guarda o resultado da 1ª avaliação por 15 min. Na reentrega devolve o mesmo retrato: a compra não conta duas vezes.</li>
+          <li><b>Hash tag <code>{a:&lt;conta&gt;}</code>:</b> todas as chaves da conta no mesmo slot do Redis Cluster.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Por que Redis + Lua</h3>
+        <table class="t compact">
+          <tr><td>vs comandos soltos</td><td>6 a 10 idas e condição de corrida entre ler e escrever</td></tr>
+          <tr><td>vs MULTI/EXEC</td><td>Não deixa decidir com base no que foi lido</td></tr>
+          <tr><td>vs Kafka Streams / Flink</td><td>Estado local reconstruído a cada rebalance; instâncias sem estado escalam sem migrar</td></tr>
+          <tr><td>vs DynamoDB</td><td>5 a 10 ms por operação e janela montada no código</td></tr>
+        </table>
+        <p class="muted" style="font-size:15px;margin-top:12px">Perfil vem da base de clientes por CDC: nunca consulta síncrona por evento.</p>
+      </div>
+    </div>
+    <div class="trade"><span class="cap">O que eu perco</span><p>Lógica no Redis é mais difícil de testar (mitigado com teste de contrato em Redis 7 real) e memória é cara: TTLs de 2 h e 15 min dão ~8 GB; 24 h seriam ~70 GB.</p></div>
+  </div>
+  <aside class="notes"><p>"Script curto, porque o Redis não executa outro comando enquanto ele roda."</p><p>2 h cobre reentregas de rebalance e queda; o que chega depois é absorvido pelo alertId determinístico e pela chave de idempotência no push.</p></aside>
+</section>
+
+<!-- 8 · etapa 5 -->
+<section class="slide" data-covers="1,4">
+  <div class="body">
+    <p class="kicker">Etapa 5 · Decisão</p>
+    <h1>O motor de regras é uma <b>função pura</b>: decide em microssegundos</h1>
+    <div class="cols3">
+      <div class="card accent"><div class="num">2 µs</div><p><b>p99 por avaliação</b>, 1,7 milhão/s num thread (medido). Testável sem infraestrutura; a mesma função serve para backtesting.</p></div>
+      <div class="card accent"><div class="num">50 / 80</div><p><b>Score por pesos.</b> Soma das regras que dispararam: 50 alerta, 80 grave com push. Sinais fracos somados viram alerta.</p></div>
+      <div class="card accent"><div class="num">V F ?</div><p><b>Três valores.</b> Sem contexto, a regra fica indeterminada: não gera falso positivo e fica registrado que a avaliação foi parcial.</p></div>
+    </div>
+    <div class="alt"><span class="cap">Alternativas</span><p>Primeira regra que dispara (perde a combinação de sinais) · modelo de ML (entra depois como mais um sinal, não no lugar)</p></div>
+    <div class="trade"><span class="cap">O que eu perco</span><p>O score aditivo não captura interações não lineares. Uma regra com bug nunca derruba o motor: vira indeterminada naquele evento e conta numa métrica.</p></div>
+  </div>
+  <aside class="notes"><p>Exemplo: "valor alto" sozinho (30) não alerta; "valor alto" + "compra online fora do país" (30 + 25) alerta.</p></aside>
+</section>
+
+<!-- 9 · etapas 6 e 7 -->
+<section class="slide" data-covers="1,2">
+  <div class="body">
+    <p class="kicker">Etapas 6 e 7 · Publicação e idempotência</p>
+    <h1>Marco como processado <b>depois</b> de publicar, nunca antes</h1>
+    <div class="cols">
+      <div>
+        <h3>Cinco camadas (defense in depth)</h3>
+        <ul class="clean small">
+          <li><b>1.</b> Commit do offset e marcação só depois de publicar</li>
+          <li><b>2.</b> Snapshot idempotente no Redis</li>
+          <li><b>3.</b> <code>alertId = "alr-" + eventId</code>: duplicata descartada pelo header</li>
+          <li><b>4.</b> Produtor Kafka idempotente, <code>acks=all</code></li>
+          <li><b>5.</b> <code>Idempotency-Key</code> e registro de enviados no push</li>
+        </ul>
+      </div>
+      <div>
+        <p class="lead" style="font-size:21px">"Exactly-once de ponta a ponta não existe quando há sistemas fora do Kafka. O que eu garanto é o <b>efeito</b> uma vez só."</p>
+        <ul class="clean small">
+          <li><b>Antes de publicar?</b> Uma queda entre marcar e publicar perderia o alerta para sempre.</li>
+          <li><b>Transações do Kafka?</b> Cobrem offset e alerta, não o Redis nem o push; e custam latência de commit por lote.</li>
+          <li><b>Decisões:</b> todo evento vai para o lake, assíncrono, só IDs, score e regras.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="trade"><span class="cap">O que eu perco</span><p>Mais peças. O pior caso, cair entre publicar e marcar, gera o mesmo alerta duas vezes no tópico, e o <code>alertId</code> resolve.</p></div>
+  </div>
+  <aside class="notes"><p>"Não confio numa camada só: alerta duplicado para o cliente é ruim, mas perder alerta é pior."</p><p>Se o Kafka não confirmar: retry com backoff exponencial e jitter; esgotado, DLQ; o lote só é confirmado depois.</p></aside>
+</section>
+
+<!-- 10 · etapa 8 -->
+<section class="slide" data-covers="3,6">
+  <div class="body">
+    <p class="kicker">Etapa 8 · Notificação</p>
+    <h1>Um serviço separado avisa o cliente: <b>bulkhead</b> no nível do serviço</h1>
+    <div class="cols">
+      <ul class="clean">
+        <li><b>Perfis opostos:</b> detecção é alto volume e baixa latência; notificação é baixo volume e depende do provedor externo, a peça mais instável.</li>
+        <li><b>Provedor caiu?</b> Os alertas internos seguem normais. Mensagens na DLQ e reprocessamento sem duplicar quando volta.</li>
+        <li><b>Texto do push:</b> valor e loja, nunca o cartão.</li>
+      </ul>
+      <div>
+        <h3>Resiliência</h3>
+        <table class="t compact">
+          <tr><td>Timeout</td><td>800 ms</td></tr>
+          <tr><td>Retry</td><td>2 tentativas com jitter</td></tr>
+          <tr><td>Circuit breaker</td><td>abre com 50% de falha</td></tr>
+          <tr><td>Bulkhead</td><td>até 20 chamadas simultâneas</td></tr>
+          <tr><td>Cooldown</td><td>1 push por conta a cada 10 min</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="trade"><span class="cap">O que eu perco</span><p>Mais um deploy. E um segundo evento grave e diferente nos 10 min de silêncio não vira push; evolução: agrupar em incidente e atualizar o push.</p></div>
+  </div>
+  <aside class="notes"><p>"Uma rajada de 8 compras gera vários alertas para a equipe, mas um push só para o cliente."</p></aside>
+</section>
+
+<!-- 11 · regras sem deploy -->
+<section class="slide" data-covers="4">
+  <div class="body">
+    <p class="kicker">Regras sem redeploy</p>
+    <h1>Regra é <b>dado</b>, não código</h1>
+    <div class="cols">
+      <div>
+        <pre class="code">{ <span class="n">"id"</span>: <span class="s">"dispositivo-novo-madrugada"</span>,
+  <span class="n">"mode"</span>: <span class="s">"SHADOW"</span>, <span class="n">"weight"</span>: <span class="k">60</span>,
+  <span class="n">"when"</span>: { <span class="n">"all"</span>: [
+    { <span class="n">"newDevice"</span>: <span class="k">true</span> },
+    { <span class="n">"hour"</span>: { <span class="n">"between"</span>: [<span class="k">0</span>, <span class="k">6</span>] } },
+    { <span class="n">"amount"</span>: { <span class="n">"gt"</span>: <span class="k">100000</span> } } ] } }</pre>
+        <ul class="clean small" style="margin-top:14px">
+          <li><b>Fechada:</b> não executa código; <code>"script"</code> é recusado.</li>
+          <li><b>Erro com caminho:</b> <code>$.rules[0].when.all[1]…</code>; inválido nunca substitui o atual.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Como chega em todas as instâncias</h3>
+        <ul class="clean small">
+          <li>Admin valida e publica no tópico compactado <code>fraud.rules.v1</code></li>
+          <li>Cada instância troca a versão de forma atômica, em segundos</li>
+          <li><b>Shadow mode:</b> mede sem alertar; promove com dado</li>
+          <li><b>Kill switch:</b> desliga uma regra em segundos, sem deploy</li>
+          <li>Em produção: OIDC, aprovação em duas etapas, auditoria</li>
+        </ul>
+        <a class="cta" href="index.html" target="_blank" rel="noopener">Abrir a demo ao vivo →</a>
+      </div>
+    </div>
+    <div class="trade"><span class="cap">O limite</span><p>O que a regra <b>combina</b> muda sem deploy. O que ela <b>sabe medir</b> (uma janela ou sinal novo) muda com código e revisão. Alternativas: Drools (pesado), CEL (boa evolução), Groovy (código arbitrário).</p></div>
+  </div>
+  <aside class="notes"><p>Na demo: aba Regras → desligar uma regra (a versão sobe na hora); aba Editar → carregar exemplo v2 e publicar; depois um JSON inválido para mostrar o erro com caminho.</p><p>Pessoal de negócio: na vida real, uma tela simples por cima dessa API, com aprovação de duas pessoas e trilha de auditoria.</p></aside>
+</section>
+
+<!-- 12 · falhas -->
+<section class="slide" data-covers="6">
+  <div class="body">
+    <p class="kicker">Falhas e resiliência</p>
+    <h1>Cada peça pode cair: <b>nada se perde, nada duplica</b></h1>
+    <table class="t compact">
+      <tr><th>O que falha</th><th>O que o motor faz</th></tr>
+      <tr><td>Redis fora</td><td>Degraded mode: regras com estado ficam indeterminadas, alerta sai com <code>degraded=true</code>, breaker evita pagar timeout, health continua UP</td></tr>
+      <tr><td>Redis lento</td><td>Timeout de 50 ms + breaker: vira modo degradado antes de estourar o SLO</td></tr>
+      <tr><td>Kafka não confirma</td><td>Retry com backoff e jitter; DLQ; o lote só é confirmado depois</td></tr>
+      <tr><td>JSON inválido</td><td>Poison message direto para a DLQ; a partição não trava</td></tr>
+      <tr><td>Regra com bug</td><td>Indeterminada naquele evento; as outras seguem</td></tr>
+      <tr><td>Push fora</td><td>Alertas internos normais; DLQ e reprocessamento sem duplicar</td></tr>
+      <tr><td>Instância cai</td><td>Kafka reentrega o lote; idempotência dá o mesmo resultado</td></tr>
+      <tr><td>Pico acima</td><td>Kafka segura a fila; alerta de lag; escala até 64 consumidores</td></tr>
+    </table>
+    <div class="trade"><span class="cap">O que eu perco</span><p>Em degraded mode, fraudes que só regras com estado pegariam passam. Os eventos estão no Kafka: dá para reavaliar o período (automatizar está nas evoluções).</p></div>
+  </div>
+  <aside class="notes"><p>"Por que indeterminado e não falso? Falso esconderia a degradação; verdadeiro geraria avalanche de falsos positivos justamente no incidente."</p><p>"Health UP com o Redis fora: se o readiness caísse, o orquestrador tiraria todas as instâncias ao mesmo tempo e uma degradação viraria indisponibilidade."</p><p>Na demo: marcar "Redis fora" e rodar cenários; depois "push fora", gerar alerta grave e reprocessar a DLQ.</p></aside>
+</section>
+
+<!-- 13 · segurança -->
+<section class="slide" data-covers="5">
+  <div class="body">
+    <p class="kicker">Segurança e LGPD</p>
+    <h1>Minimização: dado pessoal <b>só onde é necessário</b></h1>
+    <div class="cols">
+      <ul class="clean small">
+        <li><b>Em trânsito:</b> TLS em tudo; mTLS ou IAM entre serviços e Kafka; TLS e AUTH no Redis</li>
+        <li><b>Em repouso:</b> KMS com rotação no Kafka, Redis, lake e backups</li>
+        <li><b>Acesso:</b> ACL por tópico, IAM por serviço, Secrets Manager, contêiner sem root</li>
+        <li><b>Retenção:</b> prazo definido por tópico e por chave do Redis</li>
+        <li><b>Admin de regras:</b> operação privilegiada; OIDC, quatro olhos, auditoria</li>
+      </ul>
+      <div>
+        <h3>Onde aparece dado pessoal</h3>
+        <table class="t compact">
+          <tr><td>Cartão</td><td>Só o token</td></tr>
+          <tr><td>Conta</td><td>ID interno, não CPF</td></tr>
+          <tr><td>Métricas</td><td>Nenhum identificador</td></tr>
+          <tr><td>Logs e traces</td><td>ID do evento</td></tr>
+          <tr><td>Push</td><td>Valor e loja</td></tr>
+          <tr><td>Lake</td><td>IDs, score, regras, versão</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="trade"><span class="cap">LGPD</span><p>Base legal definida pelo jurídico (prevenção à fraude). Explicabilidade, art. 20: cada alerta registra as regras e a versão, o que sustenta a revisão de decisão automatizada.</p></div>
+  </div>
+  <aside class="notes"><p>"Meu princípio foi minimização: o motor só recebe o que as regras usam."</p></aside>
+</section>
+
+<!-- 14 · observabilidade -->
+<section class="slide" data-covers="6">
+  <div class="body">
+    <p class="kicker">Observabilidade e operação</p>
+    <h1>Os três incidentes do enunciado, <b>com alerta e runbook</b></h1>
+    <table class="t">
+      <tr><th>Incidente</th><th>Alerta</th><th>Primeira ação</th></tr>
+      <tr><td>Pico de falso positivo</td><td>Uma regra disparando 3x acima do mesmo horário de ontem</td><td>Kill switch em segundos; investigar com as decisões do lake</td></tr>
+      <tr><td>Queda de throughput</td><td>Vazão abaixo de 50% da semana passada; lag crescendo</td><td>Caiu a entrada ou o consumo? Dependência lenta, hot partition, escalar</td></tr>
+      <tr><td>Dependência fora</td><td>Modo degradado; mensagens na DLQ</td><td>Acionar o dono; breaker fecha sozinho; reprocessar DLQ</td></tr>
+    </table>
+    <div class="cols" style="margin-top:24px">
+      <ul class="clean small">
+        <li><b>Técnicos:</b> vazão, latência (SLO 500 ms), erros, saturação (lag)</li>
+        <li><b>Negócio:</b> alertas por gravidade, disparos por regra (ativa e sombra), degradado, versão das regras</li>
+      </ul>
+      <ul class="clean small">
+        <li><b>Cardinalidade controlada:</b> ID de conta nunca vira tag</li>
+        <li><b>Trace ponta a ponta:</b> <code>traceparent</code> no header do Kafka</li>
+        <li><b>Autoscaling pelo lag,</b> não pela CPU: o motor espera I/O</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes"><p>Mais dois alertas além do enunciado: latência acima do SLO e versões de regra divergentes entre instâncias.</p><p>Em produção, as mesmas métricas vão para o Datadog ou o Dynatrace.</p></aside>
+</section>
+
+<!-- 15 · por que Java -->
+<section class="slide" data-covers="1">
+  <div class="body">
+    <p class="kicker">Linguagem</p>
+    <h1>Por que Java (Quarkus) e não Python ou Go?</h1>
+    <p class="lead">"Vou ser sincero: puxei um pouco a sardinha para o Java. Mas tem motivo técnico."</p>
+    <div class="cols3" style="margin-top:8px">
+      <div class="card accent"><h3>Java</h3><p>Todos os núcleos com threads; virtual threads para milhares de esperas de I/O; p99 estável; cliente Kafka mais maduro.</p></div>
+      <div class="card"><h3>Python</h3><p>O GIL deixa uma thread executar Python por vez. Para I/O não atrapalha; o problema é CPU em paralelo (avaliar regras, serializar milhares de eventos/s). Ótimo para o modelo de ML.</p></div>
+      <div class="card"><h3>Go</h3><p>Ótima escolha: goroutines leves, startup rápido, pouca memória. Fiquei no Java por experiência, ecossistema de Kafka e o time.</p></div>
+    </div>
+    <div class="trade"><span class="cap">Ponte com o time</span><p>ML treinado em Python, servido à parte ou exportado em ONNX para rodar na JVM. O motor consome o score como mais uma regra. Spring também atenderia: o núcleo é Java puro.</p></div>
+  </div>
+  <aside class="notes"><p>Tom leve: a banca já me conhece. Não falar como se Python fosse ruim; cada linguagem onde é mais forte.</p><p>Python 3.13 tem modo experimental sem GIL, ainda não é o padrão.</p></aside>
+</section>
+
+<!-- 16 · números -->
+<section class="slide" data-covers="1">
+  <div class="body">
+    <p class="kicker">Números</p>
+    <h1>~80 ms esperados de 500: <b>folga de seis vezes</b></h1>
+    <div class="budget">
+      <div class="track" id="budgetTrack"></div>
+      <div class="scale"><span>0 ms</span><span>100</span><span>200</span><span>300</span><span>400</span><span>500 ms (SLO)</span></div>
+      <div class="legend" id="budgetLegend"></div>
+    </div>
+    <div class="cols3" style="margin-top:28px">
+      <div class="card"><div class="num">1,7 mi/s</div><p>avaliações de regra num thread, <b>medido</b></p></div>
+      <div class="card"><div class="num">~138 mil/s</div><p>caso de uso com stores em memória, 2 vCPUs, <b>medido</b></p></div>
+      <div class="card"><div class="num">8 × 8</div><p>instâncias × consumidores = 64 partições, <b>estimado</b></p></div>
+    </div>
+  </div>
+  <aside class="notes"><p>"Vou separar o que eu medi do que eu estimei. A lógica de decisão gasta microssegundos; o orçamento é consumido por I/O."</p><p>A folga absorve rebalance durante deploy, pausa de GC e pico.</p></aside>
+</section>
+
+<!-- 17 · testes e evoluções -->
+<section class="slide" data-covers="1,6">
+  <div class="body">
+    <p class="kicker">Testes, limitações e evoluções</p>
+    <h1>42 testes + contrato do Lua; <b>carga e caos são o próximo passo</b></h1>
+    <div class="cols">
+      <div>
+        <h3>Testado</h3>
+        <ul class="clean small">
+          <li>Motor (13 cenários), DSL (9), registro de regras (3)</li>
+          <li>Detecção: reentrega não conta a compra duas vezes; Redis fora não para</li>
+          <li>Notificação: rajada gera um push; falha não marca enviado</li>
+          <li>Lua contra Redis 7 real (7 verificações)</li>
+        </ul>
+        <h3 style="margin-top:18px">Simplificado no case</h3>
+        <p class="small muted" style="font-size:15px">JSON em vez de Avro + Schema Registry · admin com chave fixa · push simulado · 1 broker local, sem TLS</p>
+      </div>
+      <div>
+        <h3>Evoluções, por prioridade</h3>
+        <ul class="clean small">
+          <li>Integração (Testcontainers), carga a 25k TPS e caos</li>
+          <li>Reprocessar automaticamente o período degradado</li>
+          <li>Backtesting de regra no lake + tela para analistas</li>
+          <li>ML como mais um sinal (<code>modelScore</code>)</li>
+          <li><b>Compras feitas por agentes de IA:</b> quem agiu, qual agente, qual mandato</li>
+        </ul>
+      </div>
+    </div>
+    <div class="trade"><span class="cap">Aceite</span><p>p99 &lt; 500 ms a 25k TPS por 1 h · zero eventos sem decisão · zero alertas duplicados · Redis fora 10 min sem perda.</p></div>
+  </div>
+  <aside class="notes"><p>Agentes de IA: bancos brasileiros já testam compras feitas por agentes em nome do cliente. O antifraude precisa saber quem age e com qual permissão; contadores de velocidade separados, porque agente faz rajada legítima.</p></aside>
+</section>
+
+<!-- 18 · uso de IA -->
+<section class="slide" data-covers="7">
+  <div class="body">
+    <p class="kicker">Uso de IA</p>
+    <h1>IA como par de trabalho; <b>as decisões são minhas</b></h1>
+    <div class="cols">
+      <ul class="clean">
+        <li><b>Onde ajudou:</b> discutir alternativas, primeira versão de partes do código e da documentação, revisão.</li>
+        <li><b>Como validei:</b> testes, benchmark e o script Lua testado em Redis real.</li>
+        <li><b>Responsabilidade:</b> posso abrir qualquer arquivo e explicar.</li>
+      </ul>
+      <div>
+        <h3>Onde eu corrigi a IA</h3>
+        <ul class="clean small">
+          <li>[preencher: exemplo 1]</li>
+          <li>[preencher: exemplo 2]</li>
+          <li>[preencher: exemplo 3]</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <aside class="notes"><p>Preencher os exemplos reais antes do dia: é o detalhe que a banca mais valoriza nesta parte.</p></aside>
+</section>
+
+<!-- 19 · fechamento -->
+<section class="slide" data-covers="1,2,3,4,5,6,7">
+  <div class="body">
+    <p class="kicker">Fechamento</p>
+    <h1>Três ideias para levar</h1>
+    <div class="big3">
+      <div><b>Simples no caminho quente</b><p>Uma ida ao Redis, uma função pura, um alerta confirmado. ~80 ms dos 500.</p></div>
+      <div><b>Explícito nas falhas</b><p>Cada dependência pode cair. Nada se perde, nada duplica, e a degradação aparece no alerta e no painel.</p></div>
+      <div><b>Regra é dado</b><p>O negócio muda sem deploy, testa em sombra e desliga em segundos.</p></div>
+    </div>
+    <div style="margin-top:auto;display:flex;gap:12px;align-items:center">
+      <a class="cta" href="index.html" target="_blank" rel="noopener">Demo ao vivo →</a>
+      <a class="cta ghost" href="#2">Voltar ao checklist</a>
+      <span class="muted" style="margin-left:auto;font-size:18px">Perguntas?</span>
+    </div>
+  </div>
+  <aside class="notes"><p>"Tudo o que eu simplifiquei e o que faria em seguida está escrito. Fico à disposição para as perguntas."</p></aside>
+</section>
+
+</div></div>
+
+<div class="notes-panel" id="notesPanel"></div>
+<nav class="nav">
+  <button id="prev" aria-label="Anterior">←</button>
+  <button id="next" aria-label="Próximo">→</button>
+  <div class="progress"><i></i></div>
+  <span class="count" id="count">1 / 1</span>
+  <button id="toggleNotes">Notas <kbd>N</kbd></button>
+  <a href="index.html">Demo</a>
+</nav>
+
+<script>
+  // Orçamento de latência: barra proporcional aos 500 ms do SLO.
+  (() => {
+    const steps = [
+      ['Espera no lote', 50, '#EC7000'], ['Idempotência', 2, '#F39A45'], ['Contexto (Lua)', 5, '#F6B377'],
+      ['Regras', 0.1, '#1A1A1A'], ['Publicar alerta', 20, '#C25C00'], ['Marcar processado', 2, '#8A4300'],
+    ];
+    const track = document.getElementById('budgetTrack'), legend = document.getElementById('budgetLegend');
+    for (const [name, ms, color] of steps) {
+      const seg = document.createElement('div');
+      seg.className = 'seg'; seg.style.width = `${Math.max(ms / 500 * 100, 0.3)}%`; seg.style.background = color; seg.title = `${name}: ${ms} ms`;
+      track.append(seg);
+      legend.insertAdjacentHTML('beforeend', `<div><i style="background:${color}"></i>${name}<span>${ms < 1 ? '< 0,1' : ms} ms</span></div>`);
+    }
+    legend.insertAdjacentHTML('beforeend', `<div><i style="background:repeating-linear-gradient(90deg,#F7F7F7 0 3px,#fff 3px 6px);border:1px solid #E6E6E6"></i>Folga até o SLO<span>~420 ms</span></div>`);
+  })();
+</script>
+<script type="module" src="apresentacao.js"></script>
+</body>
+</html>
