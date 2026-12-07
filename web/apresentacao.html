@@ -396,7 +396,6 @@
   <div class="body">
     <p class="kicker">Linguagem</p>
     <h1>Por que Java (Quarkus) e não Python ou Go?</h1>
-    <p class="lead">"Vou ser sincero: puxei um pouco a sardinha para o Java. Mas tem motivo técnico."</p>
     <div class="cols3" style="margin-top:8px">
       <div class="card accent"><h3>Java</h3><p>Todos os núcleos com threads; virtual threads para milhares de esperas de I/O; p99 estável; cliente Kafka mais maduro.</p></div>
       <div class="card"><h3>Python</h3><p>O GIL deixa uma thread executar Python por vez. Para I/O não atrapalha; o problema é CPU em paralelo (avaliar regras, serializar milhares de eventos/s). Ótimo para o modelo de ML.</p></div>
@@ -404,7 +403,7 @@
     </div>
     <div class="trade"><span class="cap">Ponte com o time</span><p>ML treinado em Python, servido à parte ou exportado em ONNX para rodar na JVM. O motor consome o score como mais uma regra. Spring também atenderia: o núcleo é Java puro.</p></div>
   </div>
-  <aside class="notes"><p>Tom leve: a banca já me conhece. Não falar como se Python fosse ruim; cada linguagem onde é mais forte.</p><p>Python 3.13 tem modo experimental sem GIL, ainda não é o padrão.</p></aside>
+  <aside class="notes"><p>Fala (só oral): "Vou ser sincero: puxei um pouco a sardinha para o Java. Mas tem motivo técnico."</p><p>Tom leve: a banca já me conhece. Não falar como se Python fosse ruim; cada linguagem onde é mais forte.</p><p>Python 3.13 tem modo experimental sem GIL, ainda não é o padrão.</p></aside>
 </section>
 
 <!-- 16 · números -->
@@ -471,11 +470,11 @@
         <li><b>Responsabilidade:</b> posso abrir qualquer arquivo e explicar.</li>
       </ul>
       <div>
-        <h3>Onde eu corrigi a IA</h3>
+        <h3>Ajustes feitos na revisão</h3>
         <ul class="clean small">
-          <li>[preencher: exemplo 1]</li>
-          <li>[preencher: exemplo 2]</li>
-          <li>[preencher: exemplo 3]</li>
+          <li>TTL de idempotência de 24 h para 2 h, depois da conta de memória (~70 GB → ~8 GB)</li>
+          <li>Janela de silêncio no push: uma rajada gerava vários pushes para o mesmo cliente</li>
+          <li>Benchmark refeito com valores e locais realistas: o primeiro dava taxa de alerta irreal</li>
         </ul>
       </div>
     </div>
